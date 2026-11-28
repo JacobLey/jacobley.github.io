@@ -9,7 +9,7 @@ packages: [genever, idempotency-keys]
 
 <PostHeader />
 
-leyman has an [OpenAPI demo](https://jacobley.github.io/leyman/demos/openapi/): a notes API (add a note, read one, list the newest) with a spec, a TypeScript client, a Hono server and a Postgres schema, at 100% coverage, with integration tests against a real database. On November 17 it got a second client and server, in Go, built from the same `openapi.json`, and the TypeScript server's integration tests were changed to run every request against both servers. Building the Go side found three bugs in the TypeScript server, which was passing its own tests, and each was found a different way:
+leyman has an [OpenAPI demo](https://jacobley.github.io/leyman/demos/openapi/): a notes API (add a note, read one, list the newest) with a spec, a TypeScript client, a Hono server and a Postgres schema, at 100% coverage, with integration tests against a real database. On November 17 I added a second client and server, in Go, built from the same `openapi.json`, and changed the TypeScript server's integration tests to run every request against both servers. Agents wrote most of that code, under my direction. Building the Go side found three bugs in the TypeScript server, which was passing its own tests, and each was found a different way:
 
 - [ajv-formats](https://www.npmjs.com/package/ajv-formats) accepts `urn:uuid:…` as a `uuid`, so a note id with that prefix went to Postgres, which refused it, and the client got a `500`. The Go validator asserts the strict form, which showed the difference.
 - [Hono](https://www.npmjs.com/package/hono) keeps a query escape that isn't UTF-8 (`%ff`) as the literal text `%ff`, where the URL standard reads it as U+FFFD. The shared suite caught this one.
