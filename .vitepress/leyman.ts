@@ -11,6 +11,7 @@ export const leymanUrl = 'https://jacobley.github.io/leyman/';
 export const leymanPackages: ReadonlyMap<string, string> = new Map([
     ['generated-signature', 'generated-signature'],
     ['genever', 'genever'],
+    ['idempotency-keys', 'idempotency-keys'],
     ['juniper', 'Juniper'],
     ['nx-lifecycle', 'nx-lifecycle'],
     ['populate-files', 'populate-files'],
