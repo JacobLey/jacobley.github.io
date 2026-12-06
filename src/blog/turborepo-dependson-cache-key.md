@@ -22,7 +22,7 @@ Take a [Turborepo](https://turborepo.dev/) task that only reads one file, and or
 
 Edit a source file (which `lint`'s [`inputs`](https://turborepo.dev/docs/reference/configuration#inputs) don't cover) and `lint` misses the cache anyway. A task's hash includes the hash of every task in its [`dependsOn`](https://turborepo.dev/docs/reference/configuration#dependson), and since `build`'s hash covers the source file, `lint`'s hash changes with it. Remove the `dependsOn` and the same edit leaves `lint`'s hash alone.
 
-I found this while planning [turbo-lifecycle](https://jacobley.github.io/leyman/packages/turbo-lifecycle/) (it brings nx-lifecycle's stages to Turbo), working out how Turbo would treat a chain of generated tasks, and I checked it by hand before writing any code. Under [Nx](https://nx.dev/), where I use those stages, `dependsOn` decides what runs first and, per its [inputs reference](https://nx.dev/reference/inputs), a task's hash is computed from the `inputs` it declares.
+I found this while planning [turbo-lifecycle](https://jacobley.github.io/leyman/packages/turbo-lifecycle/) (it brings nx-lifecycle's stages to Turbo). Under [Nx](https://nx.dev/), where I use those stages, `dependsOn` decides what runs first and, per its [inputs reference](https://nx.dev/reference/inputs), a task's hash is computed from the `inputs` it declares, and I'd assumed Turbo's `dependsOn` worked the same way, so I checked it by hand before writing any code that relied on it.
 
 ## Check it in a scratch directory
 
@@ -43,7 +43,7 @@ In Turbo's source, [`calculate_dependency_hashes`](https://github.com/vercel/tur
 
 The docs mention it only in passing. The [caching page](https://turborepo.dev/docs/crafting-your-repository/caching#task-inputs) has a table of what goes into a package's hash and dependency hashes aren't in it, but an aside on the same page says a task "still misses cache when it depends on a changed JavaScript task, for example through `^build`", and the hashing crate's [README](https://github.com/vercel/turborepo/blob/c5ec6b7daecd18283bd3a931ff297f4dafcf3b71/crates/turborepo-task-hash/README.md) lists "Dependencies' hashes". The plainest statement I found is the first line of a [pull request](https://github.com/vercel/turborepo/pull/15036) that was closed unmerged: "A task's hash includes the hashes of the tasks it depends on."
 
-I think it's a reasonable default, since a task ordered after `build` usually reads something `build` wrote, and with the hash coupled, forgetting to list that in `inputs` can't restore a stale result. The cost is that `dependsOn` can't put a task later without also rerunning it whenever anything earlier changed, which for a lint or a format check with narrow `inputs` is nearly every edit in the repo.
+I think it's a reasonable default, since depending on a task should mean you need what it wrote (otherwise there's little reason to run it first, beyond holding back an expensive task until the cheap ones pass), and with the hash coupled, forgetting to list that in `inputs` can't restore a stale result. The cost is that `dependsOn` can't put a task later without also rerunning it whenever anything earlier changed, which for a lint or a format check with narrow `inputs` is nearly every edit in the repo.
 
 ## Lay the tasks out around it
 
