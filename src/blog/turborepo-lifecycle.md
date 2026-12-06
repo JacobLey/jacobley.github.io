@@ -1,6 +1,6 @@
 ---
 title: "Lifecycle stages for Turborepo, generated into turbo.json"
-description: "I ported nx-lifecycle's stages to Turborepo as turbo-lifecycle, which writes them as plain tasks, dependsOn filled in, into the turbo.json you commit. Turborepo hashes dependsOn into the cache key, so lint gets a stage that doesn't depend on the build."
+description: "I ported nx-lifecycle's stages to Turborepo as turbo-lifecycle. It writes each stage and hook as a plain task, with dependsOn filled in, into the turbo.json you commit, because as far as I know Turbo has nothing a tool can hook into to infer them."
 date: 2026-12-06
 packages: [turbo-lifecycle, nx-lifecycle]
 ---
@@ -58,9 +58,9 @@ Turbo runs a task that has no script by running what it depends on, so `turbo ru
 
 ## Turbo has no plugin hook, so the tasks are committed
 
-nx-lifecycle can run as an Nx plugin that infers its targets and writes nothing, and as far as I know Turbo has nothing a tool can hook into to do that, so the file is the only place for the generated tasks. That also means nothing depends on turbo-lifecycle at run time, and a repo that drops it deletes `lifecycle.json` and keeps a `turbo.json` that works, to be edited by hand from then on. In CI it runs with `--check`, which writes nothing and fails listing the files that are out of date.
+nx-lifecycle can run as an Nx plugin that infers its targets and writes nothing, and as far as I know Turbo has nothing a tool can hook into to do that, so the file is the only place for the generated tasks. The reason I wrote down when planning it was that nothing depends on turbo-lifecycle at run time, so a repo that drops it deletes `lifecycle.json` and keeps a `turbo.json` that works, to be edited by hand from then on. In CI it runs with `--check`, which writes nothing and fails listing the files that are out of date.
 
-Since the generated tasks sit in the same file as yours, they need a marker (it's how the hooks of a stage you renamed get removed on the next run). Turbo rejects unknown keys in `turbo.json`, so the marker is the task's `description`, a field for documentation that doesn't change how the task runs, and that sets the floor at turbo 2.7.5, the first release that accepts a `description` on a task.
+Since the generated tasks sit in the same file as yours, they need a marker (it's how the hooks of a stage you renamed get removed on the next run). Turbo rejects unknown keys in `turbo.json`, so the marker is the task's `description`, a field for documentation that doesn't change how the task runs. That sets the floor at turbo 2.7.5, the first release that accepts a `description` on a task.
 
 ## dependsOn is in Turbo's cache key, so lint gets its own stage
 
@@ -89,7 +89,7 @@ In Turbo's source, [`calculate_dependency_hashes`](https://github.com/vercel/tur
 
 I think it's a reasonable default, since depending on a task should mean you need what it wrote (otherwise there's little reason to run it first, beyond holding back an expensive task until the cheap ones pass), and with the hash coupled, forgetting to list that in `inputs` can't restore a stale result. The cost is that `dependsOn` can't put a task later without also rerunning it whenever anything earlier changed, which for a lint or a format check with narrow `inputs` is nearly every edit in the repo.
 
-The stages I use under Nx run into that. leyman's `check` stage [depends on `build`](https://github.com/JacobLey/leyman/blob/main/leyman/main/lifecycle.json), which under Nx only puts lint after the build, and copied into a Turbo repo it would have lint rerunning whenever the build's inputs changed. So the layout in turbo-lifecycle's [caching guide](https://jacobley.github.io/leyman/packages/turbo-lifecycle/guides/caching) gives cheap checks a stage with no `dependsOn`, and a last stage depends on both branches so there's still one thing to run:
+The stages I use under Nx run into that. leyman's `check` stage [depends on `build`](https://github.com/JacobLey/leyman/blob/main/leyman/main/lifecycle.json), which there only puts lint after the build, and copied into a Turbo repo it would have lint rerunning whenever the build's inputs changed. So the layout in turbo-lifecycle's [caching guide](https://jacobley.github.io/leyman/packages/turbo-lifecycle/guides/caching) gives cheap checks a stage with no `dependsOn`, and a last stage depends on both branches so there's still one thing to run:
 
 ```json
 {
