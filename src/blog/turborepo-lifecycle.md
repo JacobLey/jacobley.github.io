@@ -9,7 +9,7 @@ packages: [turbo-lifecycle, nx-lifecycle]
 
 <PostHeader />
 
-A [Turborepo](https://turborepo.dev/) repo I work in wanted the stages I have in [Nx](https://nx.dev/) from [nx-lifecycle](/blog/nx-lifecycle) (that post explains stages, hooks and bindings). [turbo-lifecycle](https://jacobley.github.io/leyman/packages/turbo-lifecycle/) is the same thing for Turbo: it takes the same kind of `lifecycle.json` and writes plain tasks, with every [`dependsOn`](https://turborepo.dev/docs/reference/configuration#dependson) filled in, into a `turbo.json` that you commit. Agents wrote most of it, under my direction.
+A [Turborepo](https://turborepo.dev/) repo I work in keeps adding packages (I'm a big fan of micro-packages, so even a single service gets split into utils, a data layer, routing, infra and so on, which makes it easier to know where to write code and leans better on caching), and as it grows we want one high-level framework of build, generate, test, lint and the rest that every package follows. It isn't required, but it keeps those decisions from being re-implemented or drifting package by package. In [Nx](https://nx.dev/) I get that from [nx-lifecycle](/blog/nx-lifecycle) (that post explains stages, hooks and bindings). [turbo-lifecycle](https://jacobley.github.io/leyman/packages/turbo-lifecycle/) is the same thing for Turbo: it takes the same kind of `lifecycle.json` and writes plain tasks, with every [`dependsOn`](https://turborepo.dev/docs/reference/configuration#dependson) filled in, into a `turbo.json` that you commit. Agents wrote most of it, under my direction.
 
 The config is the stages with their hooks, and a binding from each of your tasks to the hook it runs in:
 
