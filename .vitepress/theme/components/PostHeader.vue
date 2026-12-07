@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useData, withBase } from 'vitepress';
 import { computed } from 'vue';
-import { packageLink } from '../../leyman.js';
-import { data as posts } from '../posts.data.js';
+import { packageLink } from '#vitepress/leyman.js';
+import { data as posts } from '#vitepress/theme/posts.data.js';
 
 const { page } = useData();
 

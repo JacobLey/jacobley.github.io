@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress';
-import { packageLink } from '../../leyman.js';
-import { data as posts } from '../posts.data.js';
+import { packageLink } from '#vitepress/leyman.js';
+import { data as posts } from '#vitepress/theme/posts.data.js';
 </script>
 
 <template>

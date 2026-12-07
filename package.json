@@ -4,6 +4,9 @@
   "description": "Jacob Ley's blog, built with VitePress and deployed to GitHub Pages from main.",
   "private": true,
   "type": "module",
+  "imports": {
+    "#vitepress/*": "./.vitepress/*"
+  },
   "engines": {
     "node": ">=26"
   },
