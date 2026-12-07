@@ -17,12 +17,6 @@ blockExoticSubdeps: true
 # Fail on unapproved dependency build scripts instead of silently skipping them
 strictDepBuilds: true
 
-# Our own packages, first published 2026-11-06/07: exempt from the release-age wait while they're new. Drop this
-# exclusion after 2026-11-14, once their installed versions are 7 days old.
-minimumReleaseAgeExclude:
-  - '@leyman/configs'
-  - '@leyman/eslint-config'
-
 # Where pnpm links the skills that approved dependencies ship. Not .claude/skills too: it is a link to this one
 skills:
   dirs:
