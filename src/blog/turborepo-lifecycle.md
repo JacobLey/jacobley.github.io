@@ -1,7 +1,7 @@
 ---
 title: "Lifecycle stages for Turborepo, generated into turbo.json"
 description: "I ported nx-lifecycle's stages to Turborepo as turbo-lifecycle. It writes each stage and hook as a plain task, with dependsOn filled in, into the turbo.json you commit, because as far as I know Turbo has nothing a tool can hook into to infer them."
-date: 2026-12-06
+date: 2026-12-10
 packages: [turbo-lifecycle, nx-lifecycle]
 ---
 
