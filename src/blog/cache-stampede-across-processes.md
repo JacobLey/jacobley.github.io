@@ -17,7 +17,7 @@ I wrote lease-cache and the comparison, and the scenarios are the cases I built 
 
 BentoCache's [stampede protection page](https://bentocache.dev/docs/stampede-protection) makes the case for stopping at one process. Its example is 10 [PM2](https://www.npmjs.com/package/pm2) instances and 10k requests for an expired key: "there will be more than one query to the database, but still far fewer than 10k. Because each instance of your app will have its own lock system." The maintainer looked at distributed locks and [decided they weren't worth the complexity](https://github.com/Julien-R44/bentocache/issues/2) for v1.
 
-That's a fair trade when a load is cheap and the instances are few, and it gets worse as either grows. I built lease-cache because I wanted a shared tier for leyman's [read-through cache demo](https://jacobley.github.io/leyman/demos/read-through-cache/) that loads each key once across instances, and a shared tier turns out to have a second problem that per-process merging doesn't touch.
+That's a fair trade when a load is cheap and the instances are few, and it gets worse as either grows. I built lease-cache because I wanted a shared tier for leyman's [read-through cache demo](https://jacobley.github.io/leyman/demos/read-through-cache/) that loads each key once across instances, but the problem I was more interested in is one any service that caches database rows can hit, and per-process merging doesn't touch it: a load already in flight quietly undoing an invalidation.
 
 ## An invalidation that doesn't stick
 
