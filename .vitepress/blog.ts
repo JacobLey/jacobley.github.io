@@ -28,6 +28,14 @@ export interface Post {
 }
 
 /**
+ * A post's slug, its file's name: `src/blog/<slug>.md`.
+ *
+ * @param post - any post
+ * @returns the part of its URL after `/blog/`
+ */
+export const postSlug = (post: Post): string => post.url.slice('/blog/'.length);
+
+/**
  * A dev.to post has at most 4 tags, and the import drops the rest.
  */
 const maxTags = 4;

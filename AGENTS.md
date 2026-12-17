@@ -15,6 +15,8 @@ The setup follows the patterns of [leyman](https://github.com/JacobLey/leyman), 
 | `.vitepress/blog.ts`       | Loads the posts and fails the build on incomplete frontmatter                           |
 | `.vitepress/feed.ts`       | The RSS feed, with each post's full content                                             |
 | `.vitepress/leyman.ts`     | The leyman docs site's URL and the packages posts may name                              |
+| `.vitepress/head.ts`       | Each page's link-preview tags (Open Graph, X's card)                                    |
+| `.vitepress/covers.ts`     | Checks the posts' covers, committed in `src/public/blog/covers/`                        |
 | `.vitepress/theme/`        | `<BlogPosts />` and `<PostHeader />`                                                    |
 | `.devcontainer/`           | Node.js and pnpm only                                                                   |
 | `scripts/worktree`         | Creates and opens worktrees, from the host                                              |

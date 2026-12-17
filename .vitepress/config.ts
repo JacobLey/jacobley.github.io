@@ -7,7 +7,9 @@ import { transformerTwoslash } from '@shikijs/vitepress-twoslash';
 import ts from 'typescript';
 import { defineConfig } from 'vitepress';
 import { createPostsLoader } from './blog.js';
+import { checkCovers } from './covers.js';
 import { writeFeed } from './feed.js';
+import { previewHead } from './head.js';
 import { leymanUrl } from './leyman.js';
 
 const tsConfigPath = fileURLToPath(new URL('../tsconfig.twoslash.json', import.meta.url));
@@ -119,8 +121,12 @@ export default defineConfig({
         codeTransformers: [typeCheckedCode],
         languages: ['js', 'ts', 'tsx', 'json', 'sh'],
     },
+    // The posts' frontmatter is a few kB: loaded for each page, rather than kept between pages
+    transformHead: async context =>
+        previewHead(context, siteUrl, srcDir, await createPostsLoader().load()),
     async buildEnd({ outDir }) {
         const posts = await createPostsLoader().load();
+        await checkCovers(srcDir, posts);
         await writeLlmsTxt(outDir, posts);
         await writeFeed(outDir, srcDir, siteUrl, blogTitle, blogDescription, posts);
     },

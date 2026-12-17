@@ -1,6 +1,6 @@
 ---
 name: blog-posts
-description: Writing and publishing a blog post (frontmatter, links, type-checked examples, live reports, the RSS feed and dev.to)
+description: Writing and publishing a blog post (frontmatter, links, type-checked examples, live reports, covers, the RSS feed and dev.to)
 ---
 
 # Blog posts
@@ -38,11 +38,19 @@ Every `ts` block is type-checked by twoslash when the site builds, with [`tsconf
 
 The feed carries each post's full content for sites that import it (dev.to): site paths become absolute URLs, code blocks lose highlighting and twoslash directives (only the code after `// ---cut---` is kept), `<PostHeader />` is dropped, and any other component becomes a link to the post ([`.vitepress/feed.ts`](../../../.vitepress/feed.ts)). So a post must read well without components.
 
+## Covers
+
+A post may have a cover: a 1000×420 PNG (dev.to's cover size) at `src/public/blog/covers/<slug>.png`, served at `/blog/covers/<slug>.png`. It is only for link previews (the post's `og:image`, with `twitter:card` set to `summary_large_image`) and for uploading to dev.to by hand, and isn't shown on the page.
+
+- Covers are drawn outside this repository and committed as PNGs. The build fails when a cover has no post with its slug, or isn't a 1000×420 PNG ([`.vitepress/covers.ts`](../../../.vitepress/covers.ts)).
+- Not under `/blog/<slug>/`: a folder named like a post's clean URL can make GitHub Pages redirect the post to `/blog/<slug>/`.
+- Every page gets Open Graph tags ([`.vitepress/head.ts`](../../../.vitepress/head.ts)); a post without a cover gets a preview without an image.
+
 ## Publishing
 
 1. Draft on a branch, or in the gitignored `plans/`. Leave `<!-- Author to fill: ... -->` where a first-hand detail is needed; never invent one. Comments are stripped from the page and the feed.
 2. Set `date` to the publish day. `pnpm run check` (lint and build) passes.
 3. Merge to `main`: CI deploys to GitHub Pages.
-4. In dev.to: open the draft the feed import created, check tables, code, the canonical URL (the post's URL here) and the tags, add a cover image (something from the post: a table, a diagram, a terminal screenshot), pick the AI-disclosure tier when AI helped, and publish. The import carries the tags but neither the cover nor the tier.
+4. In dev.to: open the draft the feed import created, check tables, code, the canonical URL (the post's URL here) and the tags, upload the cover (`https://jacobley.github.io/blog/covers/<slug>.png`) when the post has one, pick the AI-disclosure tier when AI helped, and publish. The import carries the tags but neither the cover nor the tier.
 
 A mistake found after publishing is fixed in place with a dated note, crediting whoever found it. dev.to doesn't re-import, so edit its copy by hand too.
