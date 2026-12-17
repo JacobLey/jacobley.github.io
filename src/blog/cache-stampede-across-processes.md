@@ -11,7 +11,7 @@ packages: [lease-cache]
 
 The read-through caches I looked at for Node all merge concurrent misses for a key into one load, and all of them do it per process, with nothing shared between instances. In last night's run of a comparison I keep in [leyman](https://github.com/JacobLey/leyman), 5 instances each read the same missing key 4 times at once, and [BentoCache](https://www.npmjs.com/package/bentocache), [cache-manager](https://www.npmjs.com/package/cache-manager) and [cachified](https://www.npmjs.com/package/@epic-web/cachified) each turned those 20 reads into 5 database loads (one per instance). [lease-cache](https://jacobley.github.io/leyman/packages/lease-cache/) turned them into 1, because the first reader to miss takes a lease in [Valkey](https://valkey.io/) and every other instance waits for its value.
 
-I wrote lease-cache and the comparison, and the scenarios are the cases I built lease-cache for. Agents wrote most of the code, under my direction. lease-cache has run in its tests and in leyman's read-through cache demo, not under production traffic.
+I wrote lease-cache and the comparison, and the scenarios are the cases I built lease-cache for. Agents wrote most of the code, under my direction. lease-cache has run in its tests and in leyman's read-through cache demo, which check edge cases like the ones below. I haven't stress tested it, or run it under production traffic.
 
 ## One load per process is a deliberate choice
 
@@ -39,7 +39,7 @@ Someone [reported this against cache-manager](https://github.com/jaredwray/cache
 
 ## A lock around the loader wasn't enough
 
-The first version of the demo kept BentoCache's own Valkey tier and wrapped the loader in a lock, which failed two ways. BentoCache writes the value after the factory returns, so the lock couldn't be released after a successful write (a waiting instance would take it, find nothing cached yet, and load again). And the write couldn't be made conditional on still holding the lock, so the invalidation race stayed open: a lock decides who loads, and has no say in whether what they loaded may still be cached.
+I wanted the demo to use existing packages where it could, and only add my own where they left a gap, so its first version kept BentoCache's own Valkey tier and wrapped the loader in a lock. The demo's tests showed that failing two ways. BentoCache writes the value after the factory returns, so the lock couldn't be released after a successful write (a waiting instance would take it, find nothing cached yet, and load again). And the write couldn't be made conditional on still holding the lock, so the invalidation race stayed open: a lock decides who loads, and has no say in whether what they loaded may still be cached.
 
 ## Leases, from memcache
 
@@ -77,7 +77,7 @@ BentoCache runs on [ioredis](https://www.npmjs.com/package/ioredis), cache-manag
 
 A miss in lease-cache runs two scripts (read-or-lease, then fill), and Valkey counts each script and every command inside it, so that's 7 commands where the others send 2 or 3, and a hit is 3 (one script, a `GET` and a `PTTL`) where theirs is 1. Waiting readers poll every `pollMs` (10 ms in the comparison), so they also see the value up to that late, where a pub/sub design would hear about it sooner and need a subscriber connection per process to do it.
 
-If the instance holding the lease dies mid-load, nobody loads that key until the lease runs out, while the other three load again at once. The comparison uses a 500 ms lease to keep the test fast, hence 501 ms. The README's example uses 5 seconds, since the lease should outlast your usual load (a load that outlives its lease gets a duplicate load, though never a wrong cached value), so a crash can stall a hot key for that long.
+If the instance holding the lease dies mid-load, nobody loads that key until the lease runs out, while the other three load again at once. The comparison uses a 500 ms lease to keep the test fast, hence 501 ms. There's no single right `leaseMs` for real use, since it depends on what the load does, but the trade-off is always the same. Too short, and a slow load outlives its lease, so another instance takes the lease and loads too (a duplicate load, though never a wrong cached value). Too long, and a crash leaves every reader of that key waiting that long before anyone loads it. Somewhere above the load's p99 is a reasonable start (the README's example uses 5 seconds). `waitMs` is the same trade-off from the reader's side: a reader that gives up waiting loads on its own without caching, so set it below how long the load usually takes and the waiting readers all hit the database at once, which is the stampede again.
 
 lease-cache also has no memory tier, no stale-while-revalidate when a value expires, no tags, and stores only in Valkey or [Redis](https://redis.io/). BentoCache has all of those, which is why the demo keeps it on top.
 
