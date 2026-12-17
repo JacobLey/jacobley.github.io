@@ -66,6 +66,10 @@ project="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-
 # DNS labels for this worktree's URL, `https://<worktree>.<repo>.localhost`
 . .devcontainer/names.sh
 
+# Every other line of `.devcontainer/.env` is yours (DEVCONTAINER_MEMORY_LIMIT, ...), kept as the file is rewritten
+generated='MAIN_CHECKOUT|WORKTREES_DIR|CLAUDE_SHARED|COMPOSE_PROJECT_NAME|REPO_NAME|WORKTREE_NAME'
+yours="$(grep -Ev "^($generated)=" .devcontainer/.env 2> /dev/null || true)"
+
 {
     printf 'MAIN_CHECKOUT="%s"\n' "$main_checkout"
     printf 'WORKTREES_DIR="%s"\n' "$worktrees_dir"
@@ -73,6 +77,9 @@ project="$(printf '%s' "$project" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9_-
     printf 'COMPOSE_PROJECT_NAME="%s"\n' "$project"
     printf 'REPO_NAME="%s"\n' "$repo_name"
     printf 'WORKTREE_NAME="%s"\n' "$worktree_name"
+    if [ -n "$yours" ]; then
+        printf '%s\n' "$yours"
+    fi
 } > .devcontainer/.env
 
 # The container joins the machine's shared ingress network, so it must exist. The ingress itself (leyman's

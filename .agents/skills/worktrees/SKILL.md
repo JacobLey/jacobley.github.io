@@ -25,9 +25,13 @@ Do all development in a git worktree, each opened in its own devcontainer. The m
     CLAUDE.md                    <- `claude-config/CLAUDE.md` links here: user-level instructions
 ```
 
-Every devcontainer mounts all three folders at their host paths, so git's absolute worktree links resolve on both sides. [`.devcontainer/initialize.sh`](../../../.devcontainer/initialize.sh) runs on the host first: it refuses a folder that is neither the main checkout nor a child of `<main>-worktrees/`, creates `.shared/`, links `plans`, links Claude's settings and `CLAUDE.md` into `.claude-shared/` (moving this repo's in when the shared folder has none, warning when both exist), and writes `.devcontainer/.env` (paths, a compose project name per worktree, and the worktree's DNS names).
+Every devcontainer mounts all three folders at their host paths, so git's absolute worktree links resolve on both sides. [`.devcontainer/initialize.sh`](../../../.devcontainer/initialize.sh) runs on the host first: it refuses a folder that is neither the main checkout nor a child of `<main>-worktrees/`, creates `.shared/`, links `plans`, links Claude's settings and `CLAUDE.md` into `.claude-shared/` (moving this repo's in when the shared folder has none, warning when both exist), and writes `.devcontainer/.env` (paths, a compose project name per worktree, and the worktree's DNS names), keeping any other line in it, such as `DEVCONTAINER_MEMORY_LIMIT`.
 
 The container has Node.js and pnpm (the site's toolchain), gh, Python (for ad-hoc scripts), zsh with oh-my-zsh, and Claude Code. `node_modules` is per worktree; the pnpm store is shared. Claude's memory is per repo; preferences that apply across repos go in `.claude-shared/CLAUDE.md`. `scripts/commands` is on `PATH` (via `remoteEnv`): `yolo-claude` runs Claude Code without permission prompts, which is only safe inside the container.
+
+## Memory limit
+
+Every repo's devcontainers share one Docker VM, so a runaway in one container (leyman once leaked 177 processes) can run the VM out of memory and kill the others. `mem_limit` in `docker-compose.yml` caps this container at 8 GB, unless `DEVCONTAINER_MEMORY_LIMIT` in `.devcontainer/.env` says otherwise (`12g`, say), followed by a rebuild. Past the limit, the kernel kills the largest process in the container, not the container. `/tmp` counts against it, being in memory. Lint, builds and agent sessions peaked at about 5 GB, page cache included: `cat /sys/fs/cgroup/memory.peak` shows the peak since the container started. The limit caps one container, not their sum, so several worktrees doing heavy work at once can still fill the VM. Docker's init (`init: true`) is process 1, so exited processes don't linger as zombies.
 
 ## Rebuilding
 

@@ -7,6 +7,14 @@ services:
       context: .
       dockerfile: Dockerfile
 
+    # Docker's own init as process 1: it reaps the zombies of processes that exit after their parent did, which
+    # `sleep infinity` as process 1 never does, so they'd pile up over the container's life
+    init: true
+    # A runaway is killed inside this container, by its own out-of-memory killer, rather than running the whole Docker
+    # VM out of memory and taking down every worktree and repo on it. `/tmp` counts against it, being in memory. Lint,
+    # builds and agent sessions here peaked at about 5 GB. Change it in `.devcontainer/.env`, and rebuild the container
+    mem_limit: ${DEVCONTAINER_MEMORY_LIMIT:-8g}
+
     volumes:
       # Mounted at the identical host paths so git worktree links work on both sides
       - ${MAIN_CHECKOUT:?run .devcontainer/initialize.sh}:${MAIN_CHECKOUT}:delegated
