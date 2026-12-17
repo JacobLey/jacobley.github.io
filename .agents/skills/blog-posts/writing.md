@@ -6,7 +6,7 @@ How a post should read. Agents drafting a post follow this, and the AI-tell audi
 
 - The author's own sentences are the reference: the "Nx thrives on micro-packages" paragraph in [`nx-lifecycle`](../../../src/blog/nx-lifecycle.md) and the why-Go sentence in [`one-library-several-languages`](../../../src/blog/one-library-several-languages.md). They run long, with parentheses and asides, use plain words, and say why he wanted the thing.
 - Rough means plain words and real detail. It doesn't mean short sentences. Don't split sentences to sound casual, and don't add slang or one-word reveals ("Nope.", "the stuff"). Three sentences under eight words in a row is too many.
-- First-hand detail comes from the record (commits, plans, session notes) or from the author. Where it's missing, leave an author note (see [`SKILL.md`](./SKILL.md)). Never invent a confusion, a wrong guess or a feeling.
+- First-hand detail comes from the record (commits, plans, session notes) or from the author. Where it's missing, leave an author note (see [`SKILL.md`](./SKILL.md)). Never invent a confusion, a wrong guess or a feeling. A motive is different: a plausible reason tied to the work (solving a problem in leyman, or interest in a common problem services run into) is fine without asking, as long as it isn't far-fetched.
 - Say where your knowledge stops, once, at the spot it applies ("I haven't run it on Windows"), instead of hedging the whole post.
 - When AI did part of the work, say so in one plain sentence where it matters, like "I didn't open the profile myself" in [`nx-cached-verify`](../../../src/blog/nx-cached-verify.md).
 - Link the first mention of anything external (a package, an RFC, a spec section), picking the target as `SKILL.md`'s Links section says.
