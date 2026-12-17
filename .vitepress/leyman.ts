@@ -13,6 +13,7 @@ export const leymanPackages: ReadonlyMap<string, string> = new Map([
     ['genever', 'genever'],
     ['idempotency-keys', 'idempotency-keys'],
     ['juniper', 'Juniper'],
+    ['lease-cache', 'lease-cache'],
     ['nx-lifecycle', 'nx-lifecycle'],
     ['populate-files', 'populate-files'],
     ['turbo-lifecycle', 'turbo-lifecycle'],
