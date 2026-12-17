@@ -3,6 +3,7 @@ title: "What do Node caches do when five processes miss the same key?"
 description: "BentoCache, cache-manager and cachified each merge concurrent misses inside one process, so 5 instances reading one missing key load it 5 times. lease-cache takes a lease in Valkey and loads it once, which also stops a load that started before an invalidation from caching the old row."
 date: 2026-12-17
 packages: [lease-cache]
+tags: [node, redis, caching, javascript]
 ---
 
 # What do Node caches do when five processes miss the same key?
