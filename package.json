@@ -25,8 +25,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",
-    "@leyman/configs": "^0.3.0",
-    "@leyman/eslint-config": "^0.6.0",
+    "@leyman/configs": "^0.4.1",
+    "@leyman/eslint-config": "^0.7.1",
     "@shikijs/vitepress-twoslash": "^4.5.0",
     "@types/node": "^26.6.6",
     "eslint": "^10.14.0",
