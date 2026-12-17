@@ -19,7 +19,24 @@ export interface Post {
      * Slugs of the leyman packages the post is about (see `leyman.ts`).
      */
     readonly packages: readonly string[];
+    /**
+     * Tags for dev.to, written to the feed as `<category>`s, which dev.to's import turns into the draft's tags
+     * (https://github.com/forem/forem/blob/main/app/services/feeds/assemble_article_markdown.rb). At most
+     * `maxTags`, each in dev.to's tag form (`tagPattern`), so the import keeps them as written.
+     */
+    readonly tags: readonly string[];
 }
+
+/**
+ * A dev.to post has at most 4 tags, and the import drops the rest.
+ */
+const maxTags = 4;
+
+/**
+ * A dev.to tag: lowercase letters and digits, at most 20 of them. The import strips anything else
+ * and cuts the rest, so a tag outside this form would arrive changed.
+ */
+const tagPattern = /^[0-9a-z]{1,20}$/v;
 
 /**
  * YAML reads an unquoted `2026-11-07` as a Date (at midnight UTC), so both forms are accepted.
@@ -47,7 +64,7 @@ export const createPostsLoader = (): ReturnType<typeof createContentLoader<Post[
             const posts = pages
                 .filter(({ url }) => url !== '/blog/')
                 .map(({ url, src = '', frontmatter }): Post => {
-                    const { title, description, packages: about = [] } = frontmatter;
+                    const { title, description, packages: about = [], tags = [] } = frontmatter;
                     const date = toDate(frontmatter.date);
                     for (const [field, value] of [
                         ['title', title],
@@ -68,6 +85,15 @@ export const createPostsLoader = (): ReturnType<typeof createContentLoader<Post[
                             `${url}: "packages" must list slugs of leyman packages (leyman.ts)`
                         );
                     }
+                    if (
+                        !Array.isArray(tags) ||
+                        tags.length > maxTags ||
+                        tags.some(tag => typeof tag !== 'string' || !tagPattern.test(tag))
+                    ) {
+                        problems.push(
+                            `${url}: "tags" must list at most ${maxTags} dev.to tags (lowercase letters and digits, at most 20)`
+                        );
+                    }
                     if (!src.includes('<PostHeader />')) {
                         problems.push(`${url}: missing <PostHeader /> under its title`);
                     }
@@ -77,6 +103,7 @@ export const createPostsLoader = (): ReturnType<typeof createContentLoader<Post[
                         description: String(description),
                         date: date ?? '',
                         packages: Array.isArray(about) ? about.map(String) : [],
+                        tags: Array.isArray(tags) ? tags.map(String) : [],
                     };
                 });
             if (problems.length > 0) {

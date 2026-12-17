@@ -106,7 +106,7 @@ const renderers = async (srcDir: string, siteUrl: string) => {
 /**
  * Writes the blog's RSS feed to `/blog/feed.xml`, newest first, with each post's full content.
  * Each item's link is the post's page, so a site importing the feed (dev.to) can mark it as the
- * canonical URL.
+ * canonical URL, and its `<category>`s are the post's tags, which dev.to's import uses as the draft's.
  *
  * @param outDir - the build's output directory
  * @param srcDir - the site's source directory
@@ -130,12 +130,15 @@ export const writeFeed = async (
             const html = render(post, await readFile(`${srcDir}${post.url.slice(1)}.md`, 'utf8'));
             // eslint-disable-next-line unicorn/prefer-temporal, unicorn/no-unreadable-new-expression -- RSS dates are RFC 822, which `Date#toUTCString` writes and Temporal has no format for
             const pubDate = new Date(`${post.date}T00:00:00Z`).toUTCString();
+            const categories = post.tags.map(
+                tag => `\n      <category>${escapeXml(tag)}</category>`
+            );
             return `    <item>
       <title>${escapeXml(post.title)}</title>
       <link>${link}</link>
       <guid isPermaLink="true">${link}</guid>
       <pubDate>${pubDate}</pubDate>
-      <description>${escapeXml(post.description)}</description>
+      <description>${escapeXml(post.description)}</description>${categories.join('')}
       <content:encoded>${cdata(html)}</content:encoded>
     </item>`;
         })

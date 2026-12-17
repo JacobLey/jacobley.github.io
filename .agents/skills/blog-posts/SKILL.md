@@ -9,9 +9,9 @@ A post is `src/blog/<slug>.md`, served at `https://jacobley.github.io/blog/<slug
 
 ## A post
 
-- Frontmatter: `title`, `description`, `date` (`YYYY-MM-DD`, the publication date) and optionally `packages`, the slugs of the leyman packages it is about. A slug must be listed in [`.vitepress/leyman.ts`](../../../.vitepress/leyman.ts): add it there the first time a post names it.
+- Frontmatter: `title`, `description`, `date` (`YYYY-MM-DD`, the publication date) and optionally `packages`, the slugs of the leyman packages it is about, and `tags`, up to four dev.to tags (lowercase letters and digits), which the feed carries as `<category>`s for dev.to's import. A slug must be listed in [`.vitepress/leyman.ts`](../../../.vitepress/leyman.ts): add it there the first time a post names it.
 - `<PostHeader />` right under the title: the date, the packages and a link back to all posts.
-- The build fails when a field is missing, a slug isn't listed, or `<PostHeader />` is missing ([`.vitepress/blog.ts`](../../../.vitepress/blog.ts)).
+- The build fails when a field is missing, a slug isn't listed, a tag isn't in dev.to's form, or `<PostHeader />` is missing ([`.vitepress/blog.ts`](../../../.vitepress/blog.ts)).
 - Numbers come from a generated, reproducible report, and the post says how to rerun it.
 
 ## Writing
@@ -43,6 +43,6 @@ The feed carries each post's full content for sites that import it (dev.to): sit
 1. Draft on a branch, or in the gitignored `plans/`. Leave `<!-- Author to fill: ... -->` where a first-hand detail is needed; never invent one. Comments are stripped from the page and the feed.
 2. Set `date` to the publish day. `pnpm run check` (lint and build) passes.
 3. Merge to `main`: CI deploys to GitHub Pages.
-4. In dev.to: open the draft the feed import created, check tables, code and the canonical URL (the post's URL here), add tags (up to four) and a cover image (something from the post: a table, a diagram, a terminal screenshot), pick the AI-disclosure tier when AI helped, and publish. The import carries neither the cover nor the tier.
+4. In dev.to: open the draft the feed import created, check tables, code, the canonical URL (the post's URL here) and the tags, add a cover image (something from the post: a table, a diagram, a terminal screenshot), pick the AI-disclosure tier when AI helped, and publish. The import carries the tags but neither the cover nor the tier.
 
 A mistake found after publishing is fixed in place with a dated note, crediting whoever found it. dev.to doesn't re-import, so edit its copy by hand too.
