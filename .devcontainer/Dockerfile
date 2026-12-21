@@ -28,7 +28,7 @@ ENV HOME="/home/$USER"
 # CI reads the version from `packageManager` in package.json: keep them the same. Only bump to a release at least 7
 # days old
 FROM base AS pnpm
-ARG PNPM_VERSION=12.15.0
+ARG PNPM_VERSION=12.29.0
 ENV PNPM_HOME="$HOME/.local/share/pnpm"
 RUN curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=$PNPM_VERSION SHELL=bash sh -
 

@@ -1,6 +1,9 @@
 # One package (the site, at the root). This file holds pnpm's settings.
 
 autoInstallPeers: false
+# Fail an install that resolves (any dependency change) on an unmet peer. A frozen install skips resolution, so this
+# guards lockfile changes as they are made, not a lockfile that arrives already written
+strictPeerDependencies: true
 
 # Supply-chain protections
 
@@ -28,9 +31,10 @@ permissions:
   '@leyman/configs':
     skills: true
 
-peerDependencyRules:
-  allowedVersions:
-    # No release declares ESLint 10 yet, but they run on it (`@leyman/eslint-config` adapts eslint-plugin-react's rules).
-    # Remove once they do: jsx-eslint/eslint-plugin-jsx-a11y#1081 and jsx-eslint/eslint-plugin-react#4022.
-    eslint-plugin-jsx-a11y>eslint: '10'
-    eslint-plugin-react>eslint: '10'
+overrides:
+  # A `:peer` override replaces the range a package declares for that peer, so each keeps the declared range and adds
+  # the version used here.
+  # No release declares ESLint 10 yet, but they run on it (`@leyman/eslint-config` adapts eslint-plugin-react's rules).
+  # Remove once they do: jsx-eslint/eslint-plugin-jsx-a11y#1081 and jsx-eslint/eslint-plugin-react#4022.
+  eslint-plugin-jsx-a11y>eslint:peer: ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9 || ^10
+  eslint-plugin-react>eslint:peer: ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7 || ^10

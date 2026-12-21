@@ -1,1 +1,4 @@
-pnpm-*
+# pnpm
+/eslint-config
+/principles
+# pnpm end
