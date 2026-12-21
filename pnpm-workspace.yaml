@@ -11,10 +11,6 @@ strictPeerDependencies: true
 minimumReleaseAge: 10080
 # Fail if a package's publish trust level (e.g. provenance) drops compared to earlier versions
 trustPolicy: no-downgrade
-trustPolicyExclude:
-  # An old release published by the same maintainers without provenance, after a newer major had it (eslint
-  # plugins still depend on semver 6)
-  - semver@6.3.1
 # Transitive dependencies may only come from the registry (no git/tarball URLs)
 blockExoticSubdeps: true
 # Fail on unapproved dependency build scripts instead of silently skipping them
