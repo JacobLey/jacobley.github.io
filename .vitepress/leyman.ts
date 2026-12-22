@@ -15,6 +15,7 @@ export const leymanPackages: ReadonlyMap<string, string> = new Map([
     ['juniper', 'Juniper'],
     ['lease-cache', 'lease-cache'],
     ['nx-lifecycle', 'nx-lifecycle'],
+    ['pg-dolly', 'pg-dolly'],
     ['populate-files', 'populate-files'],
     ['turbo-lifecycle', 'turbo-lifecycle'],
 ]);
