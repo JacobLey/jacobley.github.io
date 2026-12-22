@@ -1,28 +1,16 @@
 ---
-title: "What do Node caches do when five processes miss the same key?"
-description: "BentoCache, cache-manager and cachified each merge concurrent misses inside one process, so 5 instances reading one missing key load it 5 times. lease-cache takes a lease in Valkey and loads it once, which also stops a load that started before an invalidation from caching the old row."
+title: "Deleting a cache key can still leave the old value behind"
+description: "A load that started before your update can finish after the delete, and cache the old row until its TTL runs out. A lock around the loader doesn't stop it. Memcache's leases do, and they also turn one load per instance into one load."
 date: 2026-12-17
 packages: [lease-cache]
 tags: [node, redis, caching, javascript]
 ---
 
-# What do Node caches do when five processes miss the same key?
+# Deleting a cache key can still leave the old value behind
 
 <PostHeader />
 
-The read-through caches I looked at for Node all merge concurrent misses for a key into one load, and all of them do it per process, with nothing shared between instances. In last night's run of a comparison I keep in [leyman](https://github.com/JacobLey/leyman), 5 instances each read the same missing key 4 times at once, and [BentoCache](https://www.npmjs.com/package/bentocache), [cache-manager](https://www.npmjs.com/package/cache-manager) and [cachified](https://www.npmjs.com/package/@epic-web/cachified) each turned those 20 reads into 5 database loads (one per instance). [lease-cache](https://jacobley.github.io/leyman/packages/lease-cache/) turned them into 1, because the first reader to miss takes a lease in [Valkey](https://valkey.io/) and every other instance waits for its value.
-
-I wrote lease-cache and the comparison, and the scenarios are the cases I built lease-cache for. Agents wrote most of the code, under my direction. lease-cache has run in its tests and in leyman's read-through cache demo, which check edge cases like the ones below. I haven't stress tested it, or run it under production traffic.
-
-## One load per process is a deliberate choice
-
-BentoCache's [stampede protection page](https://bentocache.dev/docs/stampede-protection) makes the case for stopping at one process. Its example is 10 [PM2](https://www.npmjs.com/package/pm2) instances and 10k requests for an expired key: "there will be more than one query to the database, but still far fewer than 10k. Because each instance of your app will have its own lock system." The maintainer looked at distributed locks and [decided they weren't worth the complexity](https://github.com/Julien-R44/bentocache/issues/2) for v1.
-
-That's a fair trade when a load is cheap and the instances are few, and it gets worse as either grows. I built lease-cache because I wanted a shared tier for leyman's [read-through cache demo](https://jacobley.github.io/leyman/demos/read-through-cache/) that loads each key once across instances, but the problem I was more interested in is one any service that caches database rows can hit, and per-process merging doesn't touch it: a load already in flight quietly undoing an invalidation.
-
-## An invalidation that doesn't stick
-
-The usual way to keep a cache current is to delete the key after you change the row. A load that is already running can undo that:
+You update a row, delete its cache key, and the next read still returns the old row. It keeps returning it until the TTL runs out, with no error anywhere. Another request was already loading that row when you changed it:
 
 ```text
 reader (instance A)           writer (instance B)
@@ -30,21 +18,53 @@ reader (instance A)           writer (instance B)
 miss, start loading
   read the row (old)
                               update the row
-                              invalidate the key
+                              delete the key
   cache what it read (old)
 ```
 
-The invalidation ran when there was nothing to delete yet, so the reader then writes the row it read before the update, and every instance serves it until the TTL runs out (a minute in the comparison). The next read after this returns the old row for all three libraries.
+The delete ran when there was nothing in the cache to delete. The reader then cached the row it had read before the update, and it has no way of knowing that the row changed.
 
-Someone [reported this against cache-manager](https://github.com/jaredwray/cacheable/issues/1763) last month with a single process and an in-memory store, and the maintainer [merged an opt-in fix](https://github.com/jaredwray/cacheable/pull/1764), `preventStaleWrapWrites`, which isn't in a release yet (7.2.9 is the latest). It covers deletes on the same cache instance, and its docs say writes from other instances are out of scope, so it wouldn't change the comparison's result, where the writer is another instance.
+I ran three Node caching libraries through this ([BentoCache](https://www.npmjs.com/package/bentocache), [cache-manager](https://www.npmjs.com/package/cache-manager) and [cachified](https://www.npmjs.com/package/@epic-web/cachified)), and all three served the old row. I also wrote a small library that doesn't, so I'm not neutral here. What fixes it is checking, at the moment you write to the cache, that nobody has invalidated the key since you started loading.
 
-## A lock around the loader wasn't enough
+## Does it matter for you?
 
-I wanted the demo to use existing packages where it could, and only add my own where they left a gap, so its first version kept BentoCache's own Valkey tier and wrapped the loader in a lock. The demo's tests showed that failing two ways. BentoCache writes the value after the factory returns, so the lock couldn't be released after a successful write (a waiting instance would take it, find nothing cached yet, and load again). And the write couldn't be made conditional on still holding the lock, so the invalidation race stayed open: a lock decides who loads, and has no say in whether what they loaded may still be cached.
+The race needs a write to land between a load's database read and its cache write. With fast loads and rows that rarely change, that's a small window, and a short TTL limits the damage. It gets wider with slow loads, and more likely with keys that are read and written often. I haven't measured how often it happens in a real service.
 
-## Leases, from memcache
+It matters most where the user who made the change is the one who reads it back, or where the cached row decides something, like a permission.
 
-What I used instead comes from [Scaling Memcache at Facebook](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf) (section 3.2.1). On a miss, the reader takes a lease on the key: a random token, stored next to the value with `SET ... NX PX leaseMs`, unless someone else already holds it. Readers that find the lease taken poll for the value. When the lease holder finishes loading, it caches the value only if the lease still holds its token:
+You can test your own cache for it by holding a load open. In this test, `reader` and `writer` are two instances of your cache on the same store, as two pods would have, and `db` is whatever you use:
+
+```js
+const hasRead = Promise.withResolvers();
+const release = Promise.withResolvers();
+
+const slowRead = reader.getOrLoad('user:1', async () => {
+    const name = await db.readName(1); // the old name
+    hasRead.resolve();
+    await release.promise; // hold the load open
+    return name;
+});
+await hasRead.promise;
+
+await db.rename(1, 'new name');
+await writer.delete('user:1'); // nothing to delete yet
+release.resolve();
+await slowRead;
+
+assert.equal(await reader.getOrLoad('user:1', () => db.readName(1)), 'new name');
+```
+
+Use two instances even if one is easier to set up, because some fixes only work inside one process. Someone [reported this race](https://github.com/jaredwray/cacheable/issues/1763) against cache-manager in November, and 7.2.11 added an opt-in fix, `preventStaleWrapWrites`. I ran 7.2.9, before it existed. Its docs say it protects deletes on the same cache instance, so I wouldn't expect it to help when another instance does the delete, but I haven't rerun it.
+
+## A lock around the loader doesn't fix it
+
+I found this out from the tests of a [read-through cache demo](https://jacobley.github.io/leyman/demos/read-through-cache/). I wanted to use existing packages where possible, and only add my own solutions where I found gaps. So the first version kept BentoCache's Valkey tier and wrapped the loader in a lock, and the demo's tests failed.
+
+The reader in the timeline above could hold a lock the whole time and still cache the old row, because the writer never asks for the lock. All the lock decides is who loads.
+
+## Cache the value only if the key wasn't invalidated
+
+The fix is from [Scaling Memcache at Facebook](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf) (section 3.2.1). On a miss, the reader stores a random token next to the key, called a lease. When it finishes loading, it caches the value only if its token is still there. In [Valkey](https://valkey.io/) or [Redis](https://redis.io/), that check and write are one Lua script, so nothing can run in between:
 
 ```lua
 if redis.call('GET', KEYS[2]) ~= ARGV[1] then
@@ -55,13 +75,21 @@ redis.call('DEL', KEYS[2], KEYS[3])
 return 1
 ```
 
-`invalidate` deletes the value and the lease together. So in the timeline above, the reader's fill finds its token gone and caches nothing (it still returns what it loaded to its own caller, which was current when the read started). Valkey runs each script atomically, so nothing can happen between the check and the write. The [WHY file](https://github.com/JacobLey/leyman/blob/main/tools/lease-cache/WHY-LEASE-CACHE.md#why-it-is-correct) has the argument for why that's enough, and what it relies on (invalidate after the commit, and load from the primary, not a lagging replica). The demo now uses lease-cache as its shared tier, with BentoCache's memory tier in front of it ([its README](https://github.com/JacobLey/leyman/tree/main/demos/read-through-cache#lease-cache-one-load-across-instances-and-no-outdated-values) has the details).
+`KEYS[1]` is the value and `KEYS[2]` the lease (`KEYS[3]` is for an option this post doesn't use). Invalidating deletes the value and the lease together. So in the timeline above, the reader comes back, finds its token gone, and caches nothing. Its own caller still gets the old row, but nobody after that does.
 
-## The comparison
+This relies on two things. The writer has to invalidate after its transaction commits, and loads have to read from the primary, because a lagging replica can hand back the old row after the invalidation.
 
-Each library is [set up](https://github.com/JacobLey/leyman/blob/main/e2e/lease-cache-comparison/src/libraries.ts) as its documentation shows, with Valkey as its only store, and each instance has its own connection and its own cache object, so whatever a library merges in memory stays inside one instance, as it would across processes. The [scenarios](https://github.com/JacobLey/leyman/blob/main/e2e/lease-cache-comparison/src/scenarios.ts) hold each load back by hand until every instance has started or is waiting, so the counts don't depend on timing (the crash row is the one exception, since it measures time). Tests only assert lease-cache's results: the other columns are what each library did in this run.
+The library I wrote for this is [lease-cache](https://jacobley.github.io/leyman/packages/lease-cache/). Agents wrote most of the code, under my direction. It's tested on edge cases like these, but it hasn't been stress tested or run under production traffic. Its [WHY file](https://github.com/JacobLey/leyman/blob/main/tools/lease-cache/WHY-LEASE-CACHE.md#why-it-is-correct) has the argument for why the check is enough.
 
-From the nightly run of 2026-12-16 (one run, on GitHub Actions, at leyman commit [`e5d5105`](https://github.com/JacobLey/leyman/commit/e5d510521f5675debbf18e5dcd10d763f8c3e658)):
+## It also stops the stampede
+
+Only one reader can hold the lease, so the others wait for its value instead of loading it themselves. That matters when a popular key expires and every instance misses it at once. BentoCache, cache-manager and cachified merge concurrent misses inside one process, so 5 instances make 5 loads where a lease makes 1.
+
+For BentoCache, stopping at one process is a deliberate choice. Its [docs](https://bentocache.dev/docs/stampede-protection) point out that a load per instance is still far fewer than a load per request, and the maintainer [decided](https://github.com/Julien-R44/bentocache/issues/2) distributed locks weren't worth the complexity. I agree when loads are cheap and instances are few.
+
+## What it costs
+
+I wrote the comparison too, and its scenarios are the cases I built lease-cache for. Each library is set up as its docs show, with Valkey as its only store. Only lease-cache's column is asserted by tests. The others are what each library did in the nightly run of 2026-12-16 (one run, on GitHub Actions, at commit [`e5d5105`](https://github.com/JacobLey/leyman/commit/e5d510521f5675debbf18e5dcd10d763f8c3e658)):
 
 |                                            | lease-cache 0.4.6 | BentoCache 1.6.1          | cache-manager 7.2.9       | cachified 5.7.2           |
 | ------------------------------------------ | ----------------- | ------------------------- | ------------------------- | ------------------------- |
@@ -72,32 +100,28 @@ From the nightly run of 2026-12-16 (one run, on GitHub Actions, at leyman commit
 | Invalidate with Valkey down                | rejects           | resolves, deletes nothing | resolves, deletes nothing | rejects                   |
 | Valkey commands for a miss / a hit         | 7 / 3             | 3 / 1                     | 2 / 1                     | 2 / 1                     |
 
-BentoCache runs on [ioredis](https://www.npmjs.com/package/ioredis), cache-manager on [Keyv](https://www.npmjs.com/package/keyv) with [`@keyv/redis`](https://www.npmjs.com/package/@keyv/redis), and cachified on [`cachified-redis-adapter`](https://www.npmjs.com/package/cachified-redis-adapter) with [node-redis](https://www.npmjs.com/package/redis). The [comparison page](https://jacobley.github.io/leyman/packages/lease-cache/comparison) shows the latest run, with the client versions.
+The [comparison page](https://jacobley.github.io/leyman/packages/lease-cache/comparison) has the latest run.
 
-## What the lease costs
+The extra commands are there because Valkey counts each script and every command inside it. Waiting readers check for the value every 10 ms in this setup, so they can see it up to that much late.
 
-A miss in lease-cache runs two scripts (read-or-lease, then fill), and Valkey counts each script and every command inside it, so that's 7 commands where the others send 2 or 3, and a hit is 3 (one script, a `GET` and a `PTTL`) where theirs is 1. Waiting readers poll every `pollMs` (10 ms in the comparison), so they also see the value up to that late, where a pub/sub design would hear about it sooner and need a subscriber connection per process to do it.
+The other cost is a crash. If the instance holding the lease dies mid-load, nobody else loads that key until the lease expires (500 ms here, to keep the test fast). How long a lease should be ranges massively depending on what the underlying query is doing, and there is no single right answer. Somewhere above the load's p99 is a reasonable start. Too long, and a crash means potentially waiting longer to get the data. Too short, and a slow load outlives its lease, so you accidentally duplicate the load on your source of truth. Neither one caches a wrong value.
 
-If the instance holding the lease dies mid-load, nobody loads that key until the lease runs out, while the other three load again at once. The comparison uses a 500 ms lease to keep the test fast, hence 501 ms. There's no single right `leaseMs` for real use, since it depends on what the load does, but the trade-off is always the same. Too short, and a slow load outlives its lease, so another instance takes the lease and loads too (a duplicate load, though never a wrong cached value). Too long, and a crash leaves every reader of that key waiting that long before anyone loads it. Somewhere above the load's p99 is a reasonable start (the README's example uses 5 seconds). `waitMs` is the same trade-off from the reader's side: a reader that gives up waiting loads on its own without caching, so set it below how long the load usually takes and the waiting readers all hit the database at once, which is the stampede again.
+## Check what a failed delete does, too
 
-lease-cache also has no memory tier, no stale-while-revalidate when a value expires, no tags, and stores only in Valkey or [Redis](https://redis.io/). BentoCache has all of those, which is why the demo keeps it on top.
+In the "Invalidate with Valkey down" row, BentoCache and cache-manager run with their documented options for serving reads while the store is down (cachified has no such option, so it rejects both). With those on, a delete that fails also resolves as if it had worked. The writer moves on, and the old value is served again once Valkey is back. The error does go to a logger or an event, so listen for it, or make sure a failed invalidation rejects.
 
-## When Valkey goes down
+## When I'd use something else
 
-BentoCache's `suppressL2Errors` and Keyv's `throwOnErrors: false` are the documented ways to keep serving reads when the store fails (the first is on by default whenever BentoCache has a memory tier, the second is Keyv's default), and with them on, a failed delete resolves too. The error still goes to BentoCache's logger (if you've configured one) or Keyv's `error` event, but the writer that just changed a row and awaited the delete can't tell from the result that the old value is still in Valkey, to be served again once Valkey is back. cachified has no such option, so its reads and invalidations both reject.
+If a value that's stale for one TTL is acceptable, use BentoCache alone. It gives you a memory tier kept in sync across instances, grace periods and tags, and lease-cache has none of those. The demo runs both, with BentoCache's memory tier in front of lease-cache. That tier only keeps values lease-cache agreed to cache, or it would bring the same race back in memory.
 
-lease-cache splits the two. With `onUnavailable`, a read that hits a Valkey error loads the value and returns it without caching, and `invalidate` always rejects, so the writer that would otherwise leave the old row behind for a whole TTL finds out and can retry.
+## Run the comparison
 
-## Where the others are the better pick
-
-If you run a few instances, your loads are cheap, and a value that's stale for one TTL after a change is acceptable, BentoCache alone gives you more: a memory tier kept in sync across instances, grace periods and tags, with one load per instance, and a hit that costs Valkey one command where lease-cache runs 3. lease-cache is for the shared tier underneath, when the loads are expensive enough that one per instance hurts, or when a change has to show up on the next read.
-
-## Run it yourself
-
-From a checkout of leyman, in its devcontainer (which runs Valkey at `valkey:6379`):
+From a checkout of [leyman](https://github.com/JacobLey/leyman), in its devcontainer:
 
 ```sh
 nx run @leyman/e2e-lease-cache-comparison:comparison-report
 ```
 
-It writes `e2e/lease-cache-comparison/report/lease-cache.json`. It can't run in the browser, since it needs Valkey. If I've set one of the other libraries up worse than its docs say to, I'd like to know: the adapters are about 30 lines each, in [`libraries.ts`](https://github.com/JacobLey/leyman/blob/main/e2e/lease-cache-comparison/src/libraries.ts).
+If I've set one of the other libraries up worse than its docs say to, I'd like to know. Each one's setup is about 30 lines in [`libraries.ts`](https://github.com/JacobLey/leyman/blob/main/e2e/lease-cache-comparison/src/libraries.ts).
+
+_Revised December 22:_ this post first led with the stampede, under the title "What do Node caches do when five processes miss the same key?". It also said cache-manager's fix wasn't released yet, which stopped being true on December 18.
