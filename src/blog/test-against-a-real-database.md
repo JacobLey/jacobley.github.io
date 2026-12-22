@@ -48,7 +48,7 @@ A test against a real database is slower than a mock. I still think it's the bet
 
 The usual way to keep a shared database clean is to wrap each test in a transaction and roll it back. It's fast, but you're restricted in what you can even test. If the test or its setup is supposed to commit, you can't.
 
-I had an agent run each of these on Postgres 18, and a test that rolls back misses all of them:
+I had an agent check on Postgres 18 what else that changes:
 
 - A `DEFERRABLE INITIALLY DEFERRED` foreign key is only checked at commit, so the violation never shows up.
 - `NOTIFY` is only delivered on commit, so a listener hears nothing.
@@ -120,7 +120,7 @@ test('counts the draft too', async t => {
 });
 ```
 
-This test takes about 10 ms, with the database created and dropped in that time (the median of 100 runs, on Postgres 18.4 in a devcontainer). Each test file also builds its own template, which took about 30 ms, and the files can run in parallel. A bigger schema takes longer to copy: pg-dolly's docs have [50 to 60 ms for 500 tables](https://jacobley.github.io/leyman/packages/pg-dolly/guides/how-it-works#speed).
+This test takes about 10 ms, with the database created and dropped in that time (the median of 100 runs, on Postgres 18.4 in a devcontainer). Each test file also builds its own template, which took about 30 ms, and the files can run in parallel. A bigger schema takes longer to copy, around [50 to 60 ms for 500 tables](https://jacobley.github.io/leyman/packages/pg-dolly/guides/how-it-works#speed).
 
 Those numbers are with `fsync=off`, which is fine for a server that only holds test data. With Postgres's default, each drop can take from 0.2 seconds to over a second.
 
