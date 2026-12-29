@@ -9,6 +9,7 @@ A post is for someone who has never heard of leyman and won't install anything t
 - **The reader and their situation**: "you delete a cache key after updating the row", not "users of lease-cache".
 - **The takeaway**: one or two sentences the reader could use at work without our package, such as "a load already in flight can undo your invalidation, and a lock around the loader doesn't fix it". If it can't be said without naming the package, the material is probably a docs page: raise that with the author.
 - **What the author thinks**: a judgement someone could disagree with, in his words.
+- **What it improves**: how the topic makes development, the code or working life better, for someone on any stack. A walkthrough of something we built isn't a post, unless the feature is unusual enough to carry one (haywire against the rest of the DI ecosystem). Our packages come in as evidence, or as help with the setup.
 - **The smallest thing that shows it**: a timeline, a few lines of code, one request and its wrong response. Best is something the reader can run without a leyman checkout, like the two dry runs in [`turborepo-lifecycle`](../../../src/blog/turborepo-lifecycle.md).
 
 Then hold the draft to them:
